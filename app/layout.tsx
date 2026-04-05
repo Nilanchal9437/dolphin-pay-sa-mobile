@@ -2,6 +2,12 @@ import "./globals.css";
 import type { Metadata } from "next";
 import AppBar from "@/src/components/AppBar";
 import Footer from "@/src/components/Footer";
+import { Exo } from "next/font/google";
+
+const exo = Exo({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
 
 export const metadata: Metadata = {
   title: "Dolphin Pay (D pay) — A New Way to Manage Your Digital Lifestyle",
@@ -36,7 +42,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-gray-100">
+      <body className={`${exo.className} bg-gray-100`}>
         <AppBar />
         <div className="pt-[95px] lg:pt-[130px] bg-gray-100" />
         {children}

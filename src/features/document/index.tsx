@@ -1,0 +1,163 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { FaUpload, FaShieldAlt } from "react-icons/fa";
+import { IoMdTime } from "react-icons/io";
+import Link from "next/link";
+import Button from "@/src/components/Button";
+
+export default function VerificationUpload() {
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string>("");
+
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+  const ALLOWED_TYPES = ["image/png", "image/jpeg", "application/pdf"];
+
+  // Cleanup preview URL (prevent memory leaks)
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const handleFile = (selectedFile: File) => {
+    setError("");
+
+    // Validate type
+    if (!ALLOWED_TYPES.includes(selectedFile.type)) {
+      setFile(null);
+      setPreviewUrl(null);
+      setError("Only PDF, PNG, or JPG files are allowed.");
+      return;
+    }
+
+    // Validate size
+    if (selectedFile.size > MAX_SIZE) {
+      setFile(null);
+      setPreviewUrl(null);
+      setError("File size must be less than 5MB.");
+      return;
+    }
+
+    // Set file
+    setFile(selectedFile);
+
+    // Create preview URL
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      handleFile(e.target.files[0]);
+    }
+  };
+
+  return (
+    <div className="w-full bg-white rounded-2xl p-6 md:p-10 text-center shadow-sm">
+      {/* Icon */}
+      <div className="flex justify-center mb-4">
+        <div className="bg-[#E6EEF1] p-6 rounded-full text-[#2C6176] text-2xl">
+          <FaShieldAlt />
+        </div>
+      </div>
+
+      {/* Title */}
+      <h1 className="font-bold text-[20px] md:text-[24px] leading-[120%] mb-2">
+        Complete Verification
+      </h1>
+
+      <p className="text-[14px] text-gray-500 mb-6">
+        Upload a copy of your ID or passport to activate your SIM. Your SIM will
+        be active once verification is approved.
+      </p>
+
+      {/* Label */}
+      <div className="text-left mb-2 font-semibold text-sm">
+        Upload SA ID Copy or Passport Copy *
+      </div>
+
+      {/* Upload Box */}
+      <div
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={handleDrop}
+        className="border-2 border-dashed border-gray-300 rounded-xl p-6 md:p-10 cursor-pointer hover:border-[#2C6176] transition"
+      >
+        {!file ? (
+          <div className="flex flex-col items-center text-gray-400">
+            <FaUpload className="text-2xl mb-2" />
+            <p className="font-medium text-gray-600">
+              Click to upload or drag and drop
+            </p>
+            <p className="text-xs mt-1">PNG, JPG or PDF - max 5MB</p>
+          </div>
+        ) : (
+          <div className="text-center">
+            {/* Image Preview */}
+            {file.type.includes("image") && previewUrl && (
+              <img
+                src={previewUrl}
+                alt="preview"
+                className="mx-auto max-h-40 rounded mb-3"
+              />
+            )}
+
+            {/* PDF Preview */}
+            {file.type === "application/pdf" && previewUrl && (
+              <iframe
+                src={previewUrl}
+                className="w-full h-[80vh] rounded mb-3 border"
+              />
+            )}
+
+            <p className="text-sm text-gray-500">Click to replace file</p>
+          </div>
+        )}
+      </div>
+
+      {/* Hidden Input */}
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".png,.jpg,.jpeg,.pdf"
+        className="hidden"
+        onChange={handleChange}
+      />
+
+      {/* Error */}
+      {error && <p className="text-red-500 text-sm mt-3">{error}</p>}
+
+      {/* Info Box */}
+      <div className="mt-6 max-w-xl mx-auto border border-yellow-300 bg-yellow-50 rounded-lg p-3 flex items-center gap-2 text-sm text-gray-700">
+        <IoMdTime className="text-yellow-500" size={20} />
+        Verification in Progress — we'll notify you by email
+      </div>
+
+      {/* Button */}
+      <Link href="/verification">
+        <Button
+          disabled={!file}
+          className={`mt-6 ${
+            file
+              ? "bg-[#2C6176] hover:opacity-90"
+              : "bg-gray-300 cursor-not-allowed"
+          }`}
+          variant='filld'
+        >
+          Submit for Verification →
+        </Button>
+      </Link>
+    </div>
+  );
+}

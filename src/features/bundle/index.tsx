@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Button from "@/src/components/Button";
 import Container from "@/src/components/Container";
 import { useState } from "react";
 import { FaCheck } from "react-icons/fa";
@@ -52,7 +53,7 @@ function Bundle() {
 
         <h1 className="font-exo font-bold text-[24px] leading-[120%] lg:text-[34px] tracking-normal">
           Select Your Starter Bundle
-        </h1> 
+        </h1>
         <p className="mt-2 font-exo font-normal lg:text-[14px] text-[12px] leading-[100%] tracking-normal text-[#2C6176]">
           Choose the plan that suits your needs. All bundles include local calls
           and data.
@@ -132,19 +133,11 @@ function Bundle() {
         <div className="my-6 border-t border-gray-200" />
 
         <div className="flex flex-col lg:flex-row gap-4 mt-6">
-          <button className="w-full md:w-auto border border-[#2F5D67] text-[#2F5D67] px-6 py-3 rounded-lg">
-            Back
-          </button>
-          <Link href="/#">
-            <button
-              className="
-            bg-[#2F5D67] hover:bg-[#254c54]
-            text-white px-6 py-3 rounded-lg font-medium transition
-            w-full lg:w-auto
-          "
-            >
-              Continue →
-            </button>
+          <Link href="/sim-info">
+            <Button variant="outline">Back</Button>
+          </Link>
+          <Link href="/review">
+            <Button variant="filld">Continue →</Button>
           </Link>
         </div>
       </Container>

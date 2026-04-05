@@ -15,7 +15,7 @@ interface StepperProps {
 
 const Stepper: React.FC<StepperProps> = ({ steps, currentStep, className }) => {
   return (
-    <div className={cn("w-full border-b-2 border-[#DCDCDC] mb-5 pt-6 md:pt-10 md:px-10", className)}>
+    <div className={cn("w-full border-b-2 border-[#DCDCDC] mb-5 px-4 pt-6 md:pt-10 md:px-10", className)}>
       <div
         className={cn(
           "flex items-center justify-between max-w-2xl px-6 md:px-0 mx-auto",

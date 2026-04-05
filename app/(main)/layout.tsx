@@ -25,10 +25,20 @@ export default function MainLayout({
           highlight="South Africa"
           description="Get connected with a local SIM and flexible starter bundles. Quick activation, nationwide coverage."
         />
-        <div className="w-full bg-white rounded-2xl shadow-lg">
+        <div className="w-full bg-white rounded-2xl">
           <Stepper
             steps={steps}
-            currentStep={pathname === "/" ? 1 : pathname === "/bundle" ? 2 : 0}
+            currentStep={
+              pathname === "/"
+                ? 0
+                : pathname === "/sim-info"
+                  ? 1
+                  : pathname === "/bundle"
+                    ? 2
+                    : pathname === "/review"
+                      ? 3
+                      : 0
+            }
           />
           {children}
         </div>

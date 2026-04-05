@@ -1,7 +1,6 @@
 "use client";
 
 import { FC } from "react";
-import { FiWifi } from "react-icons/fi";
 
 type HeroProps = {
   label?: string;
@@ -26,7 +25,6 @@ const Hero: FC<HeroProps> = ({
       <div className="relative z-10 max-w-2xl">
         {/* Label */}
         <div className="flex items-center gap-2 text-[12px] tracking-[2px] text-[#F59E0B] uppercase mb-3">
-          <FiWifi />
           {label}
         </div>
 
