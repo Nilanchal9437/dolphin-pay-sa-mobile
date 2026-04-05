@@ -28,7 +28,7 @@ const Stepper: React.FC<StepperProps> = ({ steps, currentStep, className }) => {
           return (
             <div
               key={index}
-              className={cn("items-center pb-10", {
+              className={cn("items-center pb-[38px]", {
                 "flex-1 flex": index !== steps.length - 1,
               })}
             >
@@ -73,7 +73,7 @@ const Stepper: React.FC<StepperProps> = ({ steps, currentStep, className }) => {
                 <div className="bg-gray-300 absolute top-15">
                   {index === currentStep ? (
                     <div
-                      className={`h-[3px] w-[30px] lg:w-[2vw] ${
+                      className={`h-[3px] w-[30px] lg:w-[2vw] rounded-t-lg ${
                         index === currentStep ? "bg-teal-700" : ""
                       }`}
                     />
