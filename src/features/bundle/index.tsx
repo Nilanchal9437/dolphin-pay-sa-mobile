@@ -133,7 +133,7 @@ function Bundle() {
         <div className="my-6 border-t border-gray-200" />
 
         <div className="flex flex-col lg:flex-row gap-4 mt-6">
-          <Link href="/sim-info">
+          <Link href="/details">
             <Button variant="outline">Back</Button>
           </Link>
           <Link href="/review">

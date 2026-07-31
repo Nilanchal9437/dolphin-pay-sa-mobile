@@ -5,11 +5,15 @@ import { FaUpload, FaShieldAlt } from "react-icons/fa";
 import { IoMdTime } from "react-icons/io";
 import Link from "next/link";
 import Button from "@/src/components/Button";
+import { useSearchParams } from "next/navigation";
 
 export default function VerificationUpload() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
+  const search = useSearchParams();
+  const params = new URLSearchParams(search);
+  const nationality = `${search.get("nationality")}`;
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -63,6 +67,99 @@ export default function VerificationUpload() {
     }
   };
 
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [cameraError, setCameraError] = useState("");
+  const [cameraStarted, setCameraStarted] = useState(false);
+  const [selfie, setSelfie] = useState<string | null>(null);
+
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const startCamera = async () => {
+    setCameraStarted(true);
+
+    // Wait until the video is rendered
+    requestAnimationFrame(async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+        },
+        audio: false,
+      });
+
+      streamRef.current = stream;
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+    });
+  };
+
+  useEffect(() => {
+    startCamera();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
+    };
+  }, []);
+  
+  const capture = () => {
+    if (!videoRef.current || !canvasRef.current) return;
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0);
+
+    const image = canvas.toDataURL("image/jpeg");
+    setSelfie(image);
+
+    // Stop the camera
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+
+    // Remove the stream from the video element
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+
+    setCameraStarted(false);
+  };
+
+  const retakePhoto = async () => {
+    // Remove captured image
+    setSelfie(null);
+
+    // Stop existing camera stream
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+
+    // Reset state
+    setCameraStarted(false);
+
+    // Small delay to allow the video element to render again
+    setTimeout(() => {
+      startCamera();
+    }, 100);
+  };
+
   return (
     <div className="w-full bg-white rounded-2xl p-6 md:p-10 text-center shadow-sm">
       {/* Icon */}
@@ -78,13 +175,14 @@ export default function VerificationUpload() {
       </h1>
 
       <p className="text-[14px] text-gray-500 mb-6">
-        Upload a copy of your ID or passport to activate your SIM. Your SIM will
-        be active once verification is approved.
+        Upload a copy of your {nationality === "sa" ? "ID" : "Passport"} to
+        activate your SIM. Your SIM will be active once verification is
+        approved.
       </p>
 
       {/* Label */}
       <div className="text-left mb-2 font-semibold text-sm">
-        Upload SA ID Copy or Passport Copy *
+        {nationality === "sa" ? "Upload SA ID Copy" : "Passport Copy"}*
       </div>
 
       {/* Upload Box */}
@@ -138,6 +236,58 @@ export default function VerificationUpload() {
       {/* Error */}
       {error && <p className="text-red-500 text-sm mt-3">{error}</p>}
 
+      <div className="mt-8">
+        <h3 className="font-semibold mb-2">Take a Selfie</h3>
+
+        {!selfie && (
+          <>
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className={`w-full h-[80vh] rounded-xl object-cover ${
+                cameraStarted ? "block" : "hidden"
+              }`}
+            />
+
+            {!cameraStarted ? (
+              <Button type="button" variant="filld" onClick={startCamera}>
+                Open Camera
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="filld"
+                className="mt-4"
+                onClick={capture}
+              >
+                Capture Photo
+              </Button>
+            )}
+
+            {cameraError && <p className="mt-2 text-red-500">{cameraError}</p>}
+          </>
+        )}
+
+        {selfie && (
+          <>
+            <img src={selfie} className="rounded-xl w-full h-auto" />
+
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-4"
+              onClick={retakePhoto}
+            >
+              Retake Photo
+            </Button>
+          </>
+        )}
+
+        <canvas ref={canvasRef} className="hidden" />
+      </div>
+
       {/* Info Box */}
       <div className="mt-6 max-w-xl mx-auto border border-yellow-300 bg-yellow-50 rounded-lg p-3 flex items-center gap-2 text-sm text-gray-700">
         <IoMdTime className="text-yellow-500" size={20} />
@@ -145,19 +295,24 @@ export default function VerificationUpload() {
       </div>
 
       {/* Button */}
-      <Link href="/verification">
-        <Button
-          disabled={!file}
-          className={`mt-6 ${
-            file
-              ? "bg-[#2C6176] hover:opacity-90"
-              : "bg-gray-300 cursor-not-allowed"
-          }`}
-          variant='filld'
-        >
-          Submit for Verification →
-        </Button>
-      </Link>
+      <div className="flex flex-col-reverse lg:flex-row gap-4 mt-6">
+        <Link href="/details">
+          <Button variant="outline">Back</Button>
+        </Link>
+        <Link href="/verification">
+          <Button
+            disabled={!file}
+            className={`${
+              file
+                ? "bg-[#2C6176] hover:opacity-90"
+                : "bg-gray-300 cursor-not-allowed"
+            }`}
+            variant="filld"
+          >
+            Submit for Verification →
+          </Button>
+        </Link>
+      </div>
     </div>
   );
 }

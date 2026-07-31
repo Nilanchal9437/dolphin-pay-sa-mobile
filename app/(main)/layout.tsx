@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Container from "@/src/components/Container";
 import Stepper from "@/src/components/Stepper";
 import { usePathname } from "next/navigation";
@@ -11,9 +12,9 @@ export default function MainLayout({
   children: React.ReactNode;
 }>) {
   const steps = [
-    { label: "Your Details" },
     { label: "SIM Info" },
-    { label: "Bundle" },
+    { label: "Your Details" },
+    { label: "Document" },
     { label: "Review" },
   ];
   const pathname = usePathname();
@@ -31,16 +32,16 @@ export default function MainLayout({
             currentStep={
               pathname === "/"
                 ? 0
-                : pathname === "/sim-info"
+                : pathname === "/details"
                   ? 1
-                  : pathname === "/bundle"
+                  : pathname === "/document"
                     ? 2
                     : pathname === "/review"
                       ? 3
                       : 0
             }
           />
-          {children}
+          <Suspense>{children}</Suspense>
         </div>
       </Container>
     </div>

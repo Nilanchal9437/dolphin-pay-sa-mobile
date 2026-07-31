@@ -1,5 +1,5 @@
-import Home from "@/src/features/home";
+import SimInfo from "@/src/features/simInfo";
 
-export default function HomePage() {
-  return <Home />;
+export default function SimInfoPage() {
+  return <SimInfo />;
 }

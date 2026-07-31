@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import AppBar from "@/src/components/AppBar";
 import Footer from "@/src/components/Footer";
 import { Exo } from "next/font/google";
+import { Toaster } from "sonner";
 
 const exo = Exo({
   subsets: ["latin"],
@@ -46,6 +47,7 @@ export default function RootLayout({
         <AppBar />
         <div className="pt-[95px] lg:pt-[130px] bg-gray-100" />
         {children}
+        <Toaster />
         <Footer />
       </body>
     </html>

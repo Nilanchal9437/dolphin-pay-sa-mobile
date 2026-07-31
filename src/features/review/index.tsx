@@ -143,10 +143,10 @@ export default function Review() {
 
       {/* Buttons */}
       <div className="flex flex-col lg:flex-row gap-4 mt-6">
-        <Link href="/bundle">
+        <Link href="/document">
           <Button variant="outline">Back</Button>
         </Link>
-        <Link href="/document">
+        <Link href="#">
           <Button variant="filld">Review & Pay →</Button>
         </Link>
       </div>

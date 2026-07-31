@@ -1,7 +1,8 @@
 "use client";
 
-import Container from "@/src/components/Container"; 
+import Container from "@/src/components/Container";
 import Hero from "@/src/components/Hero";
+import { Suspense } from "react";
 
 export default function MainLayout({
   children,
@@ -16,7 +17,9 @@ export default function MainLayout({
           highlight="South Africa"
           description="Get connected with a local SIM and flexible starter bundles. Quick activation, nationwide coverage."
         />
-        <div className="w-full bg-white rounded-2xl">{children}</div>
+        <div className="w-full bg-white rounded-2xl">
+          <Suspense>{children}</Suspense>
+        </div>
       </Container>
     </div>
   );
