@@ -6,11 +6,13 @@ import { IoMdTime } from "react-icons/io";
 import Link from "next/link";
 import Button from "@/src/components/Button";
 import { useSearchParams } from "next/navigation";
+import { uploadDocument } from "@/src/features/document/apis/uploadDocument";
 
 export default function VerificationUpload() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
+  const [base64, setBase64] = useState<string | null>(null);
   const search = useSearchParams();
   const params = new URLSearchParams(search);
   const nationality = `${search.get("nationality")}`;
@@ -46,8 +48,17 @@ export default function VerificationUpload() {
       return;
     }
 
-    // Set file
-    setFile(selectedFile);
+    // Convert file to Base64
+    const reader = new FileReader();
+
+    reader.onloadend = () => {
+      const base64 = reader.result as string;
+      const pureBase64 = base64.split(",")[1];
+      setBase64(pureBase64);
+      setFile(selectedFile);
+    };
+
+    reader.readAsDataURL(selectedFile);
 
     // Create preview URL
     const url = URL.createObjectURL(selectedFile);
@@ -73,7 +84,8 @@ export default function VerificationUpload() {
   const [cameraError, setCameraError] = useState("");
   const [cameraStarted, setCameraStarted] = useState(false);
   const [selfie, setSelfie] = useState<string | null>(null);
-
+  const [base64Selfie, setBase64Selfie] = useState<string | null>(null);
+  const [submitLoader, setSubmitLoader] = useState<boolean>(false);
   const streamRef = useRef<MediaStream | null>(null);
 
   const startCamera = async () => {
@@ -109,7 +121,7 @@ export default function VerificationUpload() {
       }
     };
   }, []);
-  
+
   const capture = () => {
     if (!videoRef.current || !canvasRef.current) return;
 
@@ -126,6 +138,7 @@ export default function VerificationUpload() {
 
     const image = canvas.toDataURL("image/jpeg");
     setSelfie(image);
+    setBase64Selfie(image.split(",")[1]);
 
     // Stop the camera
     if (streamRef.current) {
@@ -158,6 +171,41 @@ export default function VerificationUpload() {
     setTimeout(() => {
       startCamera();
     }, 100);
+  };
+
+  const handleSubmit = async () => {
+    setSubmitLoader(true);
+
+    const upload = await uploadDocument(
+      [
+        {
+          name: `${search.get("customerId")}-kyc-document`,
+          datas: base64,
+          res_model: "res.partner",
+          res_id: Number(`${search.get("customerId")}`),
+          mimetype: file?.type,
+          description: "Kyc document uploaded via API",
+        },
+      ],
+      [
+        {
+          name: `${search.get("customerId")}-kyc-selfie`,
+          datas: base64Selfie,
+          res_model: "res.partner",
+          res_id: Number(`${search.get("customerId")}`),
+          mimetype: "image/jpeg",
+          description: "Kyc selfie uploaded via API",
+        },
+      ],
+    );
+
+    if (upload.data && upload.status) {
+      window.location.href = `/review?${params.toString()}`;
+    } else {
+      alert("Your document is not uploaded please try again later!");
+    }
+
+    setSubmitLoader(false);
   };
 
   return (
@@ -265,8 +313,6 @@ export default function VerificationUpload() {
                 Capture Photo
               </Button>
             )}
-
-            {cameraError && <p className="mt-2 text-red-500">{cameraError}</p>}
           </>
         )}
 
@@ -299,19 +345,27 @@ export default function VerificationUpload() {
         <Link href="/details">
           <Button variant="outline">Back</Button>
         </Link>
-        <Link href="/verification">
-          <Button
-            disabled={!file}
-            className={`${
-              file
-                ? "bg-[#2C6176] hover:opacity-90"
-                : "bg-gray-300 cursor-not-allowed"
-            }`}
-            variant="filld"
-          >
-            Submit for Verification →
-          </Button>
-        </Link>
+        <Button
+          className={`gap-x-2 ${
+            file
+              ? "bg-[#2C6176] hover:opacity-90"
+              : "bg-gray-300 cursor-not-allowed"
+          }`}
+          variant="filld"
+          disabled={
+            submitLoader || !file || !selfie || !base64Selfie || !base64
+          }
+          onClick={handleSubmit}
+        >
+          Submit for Verification &nbsp;
+          {submitLoader ? (
+            <div className="flex items-center justify-center w-fit h-fit rounded-full">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#C7DFE6] border-t-[#2F5D6C]"></div>
+            </div>
+          ) : (
+            "→"
+          )}
+        </Button>
       </div>
     </div>
   );

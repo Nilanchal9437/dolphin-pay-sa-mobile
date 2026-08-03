@@ -203,7 +203,6 @@ export default function YourDetailsForm() {
         is_company: data.registrationType === "company",
         national_id_number:
           data.nationality === "sa" ? data.saId : data.passport,
-        company_type: data.registrationType,
       };
 
       const response = await createCustomer(body);
