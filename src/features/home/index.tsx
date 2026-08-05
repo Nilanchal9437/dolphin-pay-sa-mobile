@@ -12,6 +12,8 @@ import { useForm, UseFormRegister } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import cn from "classnames";
 import createCustomer from "@/src/features/home/apis/createCustomer";
+import SelectCountry from "@/src/components/Country";
+import SelectIndustry from "@/src/components/Industry";
 
 const schema = z
   .object({
@@ -28,6 +30,7 @@ const schema = z
 
     companyName: z.string().optional(),
     companyRegistration: z.string().optional(),
+    industry: z.string().optional(),
 
     email: z.email(),
 
@@ -90,6 +93,13 @@ const schema = z
           path: ["companyRegistration"],
           code: "custom",
           message: "Company registration number is required",
+        });
+
+      if (!data.industry)
+        ctx.addIssue({
+          path: ["industry"],
+          code: "custom",
+          message: "Industry is required",
         });
     }
   });
@@ -190,22 +200,7 @@ export default function YourDetailsForm() {
     try {
       setSubmitLoader(true);
 
-      const body = {
-        email: data.email,
-        street: data.streetName,
-        city: data.city,
-        country_code: "SA",
-        name:
-          data.registrationType === "company"
-            ? `${data.companyName}`
-            : `${data.firstName} ${data.lastName}`,
-        phone: data.phone,
-        is_company: data.registrationType === "company",
-        national_id_number:
-          data.nationality === "sa" ? data.saId : data.passport,
-      };
-
-      const response = await createCustomer(body);
+      const response = await createCustomer(data);
 
       if (response.status) {
         // Add all form values
@@ -225,7 +220,7 @@ export default function YourDetailsForm() {
           `${
             data.registrationType === "company"
               ? `${data.companyName}`
-              : `${data.firstName} ${data.lastName}`
+              : `${data.title} ${data.firstName} ${data.lastName}`
           }`,
         );
         params.set("registrationType", `${data.registrationType}`);
@@ -295,12 +290,23 @@ export default function YourDetailsForm() {
               error={errors.companyName?.message}
             />
           </div>
-          <div className="col-span-12 lg:col-span-6">
+          <div className="col-span-12 lg:col-span-3">
             <Input
               label="Company Registration Number"
               {...register("companyRegistration")}
               error={errors.companyRegistration?.message}
             />
+          </div>
+          <div className="col-span-12 lg:col-span-3">
+            <label className="block text-sm font-medium mb-1">
+              Industry Type <span className="text-red-500">*</span>
+            </label>
+            <SelectIndustry {...register("industry")} className="mb-4" />
+            {errors.industry && (
+              <p className="text-red-500 text-sm mt-1">
+                {errors.industry.message}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -467,15 +473,7 @@ export default function YourDetailsForm() {
           <label className="block text-sm font-medium mb-1">
             Country <span className="text-red-500">*</span>
           </label>
-          <select
-            {...register("country")}
-            className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-teal-600"
-          >
-            <option value="">Select Country</option>
-            <option value="South Africa">South Africa</option>
-            <option value="Zimbabwe">Zimbabwe</option>
-            <option value="Botswana">Botswana</option>
-          </select>
+          <SelectCountry {...register("country")} />
           {errors.country && (
             <p className="text-red-500 text-sm mt-1">
               {errors.country.message}

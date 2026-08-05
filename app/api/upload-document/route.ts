@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     let response = null;
 
-    if (!findDocument || findDocument.length === 0) {
+    if (findDocument.length === 0) {
       response = await OddoAxios.post(`/json/2/ir.attachment/create`, {
         vals_list: vals_list,
       }).then((res) => res.data);
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
     let selfieResponse = null;
 
-    if (!findSelfieDocument || findSelfieDocument.length === 0) {
+    if (findSelfieDocument.length === 0) {
       selfieResponse = await OddoAxios.post(`/json/2/ir.attachment/create`, {
         vals_list: selfie_list,
       }).then((res) => res.data);
@@ -59,15 +59,15 @@ export async function POST(req: NextRequest) {
 
     if (selfieResponse) {
       const attachmentIds = Array.isArray(selfieResponse)
-        ? selfieResponse
-        : [selfieResponse];
+        ? selfieResponse[0]
+        : selfieResponse;
       attachment_ids.push(attachmentIds);
     } else {
       attachment_ids.push(findSelfieDocument[0].id);
     }
 
     if (response) {
-      const attachmentIds = Array.isArray(response) ? response : [response];
+      const attachmentIds = Array.isArray(response) ? response[0] : response;
       attachment_ids.push(attachmentIds);
     } else {
       attachment_ids.push(findDocument[0].id);

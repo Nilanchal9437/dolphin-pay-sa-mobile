@@ -7,6 +7,11 @@ import Link from "next/link";
 import Button from "@/src/components/Button";
 import { useSearchParams } from "next/navigation";
 import { uploadDocument } from "@/src/features/document/apis/uploadDocument";
+import getKycProject from "@/src/features/document/apis/getKycProject";
+import { toast } from "sonner";
+import getFolder from "./apis/getFolder";
+import getBinary from "./apis/getBinary";
+import getProjectTask from "./apis/getProjectTask";
 
 export default function VerificationUpload() {
   const [file, setFile] = useState<File | null>(null);
@@ -81,7 +86,6 @@ export default function VerificationUpload() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [cameraError, setCameraError] = useState("");
   const [cameraStarted, setCameraStarted] = useState(false);
   const [selfie, setSelfie] = useState<string | null>(null);
   const [base64Selfie, setBase64Selfie] = useState<string | null>(null);
@@ -176,33 +180,87 @@ export default function VerificationUpload() {
   const handleSubmit = async () => {
     setSubmitLoader(true);
 
-    const upload = await uploadDocument(
-      [
-        {
-          name: `${search.get("customerId")}-kyc-document`,
-          datas: base64,
-          res_model: "res.partner",
-          res_id: Number(`${search.get("customerId")}`),
-          mimetype: file?.type,
-          description: "Kyc document uploaded via API",
-        },
-      ],
-      [
-        {
-          name: `${search.get("customerId")}-kyc-selfie`,
-          datas: base64Selfie,
-          res_model: "res.partner",
-          res_id: Number(`${search.get("customerId")}`),
-          mimetype: "image/jpeg",
-          description: "Kyc selfie uploaded via API",
-        },
-      ],
-    );
+    const project = await getKycProject();
 
-    if (upload.data && upload.status) {
-      window.location.href = `/review?${params.toString()}`;
+    if (project.status && project.data.length > 0) {
+      const folder = await getFolder(
+        parseInt(`${search.get("customerId")}`),
+        `${search.get("customerName")}`,
+        project.data[0].documents_folder_id[0],
+      );
+
+      if (folder.status && folder.data.length > 0) {
+        const upload = await uploadDocument(
+          [
+            {
+              name: `${search.get("customerId")}-kyc-document`,
+              datas: base64,
+              res_model: "res.partner",
+              res_id: Number(`${search.get("customerId")}`),
+              mimetype: file?.type,
+              description: "Kyc document uploaded via API",
+            },
+          ],
+          [
+            {
+              name: `${search.get("customerId")}-kyc-selfie`,
+              datas: base64Selfie,
+              res_model: "res.partner",
+              res_id: Number(`${search.get("customerId")}`),
+              mimetype: "image/jpeg",
+              description: "Kyc selfie uploaded via API",
+            },
+          ],
+        );
+        if (upload.data && upload.status) {
+          const binary = await getBinary(
+            Number(`${search.get("customerId")}`),
+            folder.data[0].id,
+            `${search.get("customerId")}-kyc-document`,
+            `${search.get("customerId")}-kyc-selfie`,
+            upload.data,
+          );
+
+          if (binary.status) {
+            const kycTask = await getProjectTask(
+              parseInt(`${search.get("customerId")}`),
+              `${search.get("customerName")}`,
+              17,
+              folder.data[0].id,
+            );
+
+            if (kycTask.status) {
+              window.location.href = `/review?${params.toString()}`;
+            } else {
+              toast.error(
+                "Your kyc task is not updated please try again later!",
+                {
+                  position: "top-center",
+                },
+              );
+            }
+          } else {
+            toast.error(
+              "Your binary kyc task is not updated please try again later!",
+              {
+                position: "top-center",
+              },
+            );
+          }
+        } else {
+          toast.error("Your document is not uploaded please try again later!", {
+            position: "top-center",
+          });
+        }
+      } else {
+        toast.error("Your kyc folder is not created please try again later!", {
+          position: "top-center",
+        });
+      }
     } else {
-      alert("Your document is not uploaded please try again later!");
+      toast.error("unable to verify kyc documents. please try again later...", {
+        position: "top-center",
+      });
     }
 
     setSubmitLoader(false);
