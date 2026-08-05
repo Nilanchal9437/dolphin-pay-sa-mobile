@@ -14,6 +14,7 @@ import cn from "classnames";
 import createCustomer from "@/src/features/home/apis/createCustomer";
 import SelectCountry from "@/src/components/Country";
 import SelectIndustry from "@/src/components/Industry";
+import SelectState from "@/src/components/State";
 
 const schema = z
   .object({
@@ -422,6 +423,39 @@ export default function YourDetailsForm() {
           />
         </div>
         <div className="col-span-12 lg:col-span-6">
+          <label className="block text-sm font-medium mb-1">
+            Country <span className="text-red-500">*</span>
+          </label>
+          <SelectCountry {...register("country")} />
+          {errors.country && (
+            <p className="text-red-500 text-sm mt-1">
+              {errors.country.message}
+            </p>
+          )}
+        </div>
+        <div className="col-span-12 lg:col-span-6">
+          <label className="block text-sm font-medium mb-1">
+            State / Province <span className="text-red-500">*</span>
+          </label>
+          <SelectState
+            {...register("province")}
+            countryId={parseInt(watch("country") || "")}
+          />
+          {errors.province && (
+            <p className="text-red-500 text-sm mt-1">
+              {errors.province.message}
+            </p>
+          )}
+        </div>
+        <div className="col-span-12 lg:col-span-6">
+          <Input
+            type="text"
+            label="City"
+            {...register("city")}
+            error={errors.city?.message}
+          />
+        </div>
+        <div className="col-span-12 lg:col-span-6">
           <Input
             type="text"
             label="Street Number"
@@ -448,37 +482,10 @@ export default function YourDetailsForm() {
         <div className="col-span-12 lg:col-span-6">
           <Input
             type="text"
-            label="City"
-            {...register("city")}
-            error={errors.city?.message}
-          />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="text"
-            label="State / Province"
-            {...register("province")}
-            error={errors.province?.message}
-          />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="text"
             label="Postal Code"
             {...register("postalCode")}
             error={errors.postalCode?.message}
           />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <label className="block text-sm font-medium mb-1">
-            Country <span className="text-red-500">*</span>
-          </label>
-          <SelectCountry {...register("country")} />
-          {errors.country && (
-            <p className="text-red-500 text-sm mt-1">
-              {errors.country.message}
-            </p>
-          )}
         </div>
       </div>
 
