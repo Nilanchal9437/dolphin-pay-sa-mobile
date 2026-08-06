@@ -79,15 +79,15 @@ export async function POST(req: NextRequest) {
     ) {
       // Post the uploaded attachment as a message on the partner's chatter
 
-      if (partnerId && attachment_ids.length > 0) {
-        await OddoAxios.post(`/json/2/res.partner/message_post`, {
-          ids: [partnerId],
-          body: "<p>Kyc document uploaded via API</p>",
-          message_type: "comment",
-          body_is_html: true,
-          attachment_ids: attachment_ids,
-        });
-      }
+      // if (partnerId && attachment_ids.length > 0) {
+      //   await OddoAxios.post(`/json/2/res.partner/message_post`, {
+      //     ids: [partnerId],
+      //     body: "<p>Kyc document uploaded via API</p>",
+      //     message_type: "comment",
+      //     body_is_html: true,
+      //     attachment_ids: attachment_ids,
+      //   });
+      // }
 
       return NextResponse.json(
         {
