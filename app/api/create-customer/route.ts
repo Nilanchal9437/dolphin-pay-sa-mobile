@@ -183,7 +183,7 @@ export async function POST(req: NextRequest) {
 
         if (response) {
           const responsed = await OddoAxios.post(`/json/2/res.partner/read`, {
-            ids: [parseInt(searchResponse[0].id)],
+            ids: [parseInt(response[0])],
           }).then((res) => res.data);
 
           return NextResponse.json(
@@ -343,7 +343,7 @@ export async function POST(req: NextRequest) {
 
         if (response) {
           const responsed = await OddoAxios.post(`/json/2/res.partner/read`, {
-            ids: [parseInt(searchResponse[0].id)],
+            ids: [parseInt(response[0])],
           }).then((res) => res.data);
 
           return NextResponse.json(
