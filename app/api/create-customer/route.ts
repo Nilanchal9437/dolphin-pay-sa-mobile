@@ -182,10 +182,14 @@ export async function POST(req: NextRequest) {
         }).then((res) => res.data);
 
         if (response) {
+          const responsed = await OddoAxios.post(`/json/2/res.partner/read`, {
+            ids: [parseInt(searchResponse[0].id)],
+          }).then((res) => res.data);
+
           return NextResponse.json(
             {
-              message: "Oddo customer generated successful",
-              data: response,
+              message: "Customer already exists",
+              data: responsed,
             },
             { status: 200 },
           );
@@ -338,10 +342,14 @@ export async function POST(req: NextRequest) {
         }).then((res) => res.data);
 
         if (response) {
+          const responsed = await OddoAxios.post(`/json/2/res.partner/read`, {
+            ids: [parseInt(searchResponse[0].id)],
+          }).then((res) => res.data);
+
           return NextResponse.json(
             {
-              message: "Oddo customer generated successful",
-              data: response,
+              message: "Customer already exists",
+              data: responsed,
             },
             { status: 200 },
           );
