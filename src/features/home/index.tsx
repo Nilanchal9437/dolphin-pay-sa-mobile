@@ -16,7 +16,99 @@ import SelectCountry from "@/src/components/Country";
 import SelectIndustry from "@/src/components/Industry";
 import SelectState from "@/src/components/State";
 
-const schema = z
+function validateSouthAfricanId(id: string): string | null {
+  // Digits only
+  if (!/^\d+$/.test(id)) {
+    return "South African ID number must contain only digits.";
+  }
+
+  // Length
+  if (id.length !== 13) {
+    return "South African ID number must be exactly 13 digits.";
+  }
+
+  // ---------------- DOB ----------------
+  const yy = Number(id.substring(0, 2));
+  const mm = Number(id.substring(2, 4));
+  const dd = Number(id.substring(4, 6));
+
+  if (mm < 1 || mm > 12) {
+    return "Month must be between 01 and 12.";
+  }
+
+  const currentYear = new Date().getFullYear() % 100;
+  const fullYear = yy <= currentYear ? 2000 + yy : 1900 + yy;
+
+  const dob = new Date(fullYear, mm - 1, dd);
+
+  if (
+    dob.getFullYear() !== fullYear ||
+    dob.getMonth() !== mm - 1 ||
+    dob.getDate() !== dd
+  ) {
+    return "Date of birth encoded in the ID number is invalid.";
+  }
+
+  if (dob > new Date()) {
+    return "Date of birth cannot be in the future.";
+  }
+
+  // ---------------- Age ----------------
+  const today = new Date();
+
+  let age = today.getFullYear() - fullYear;
+
+  const hasBirthdayPassed =
+    today.getMonth() > dob.getMonth() ||
+    (today.getMonth() === dob.getMonth() &&
+      today.getDate() >= dob.getDate());
+
+  if (!hasBirthdayPassed) {
+    age--;
+  }
+
+  if (age < 18) {
+    return "Applicant must be at least 18 years old.";
+  }
+
+  // ---------------- Citizenship ----------------
+  const citizenship = id[10];
+
+  if (!["0", "1"].includes(citizenship)) {
+    return "Invalid citizenship digit.";
+  }
+
+  // ---------------- 12th Digit ----------------
+  const digit12 = id[11];
+
+  if (!["8", "9"].includes(digit12)) {
+    return "Expected value is usually 8 or 9.";
+  }
+
+  // ---------------- Luhn ----------------
+  let sum = 0;
+  let shouldDouble = false;
+
+  for (let i = id.length - 1; i >= 0; i--) {
+    let digit = Number(id[i]);
+
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+
+  if (sum % 10 !== 0) {
+    return "Invalid South African ID number checksum.";
+  }
+
+  return null;
+}
+
+export const schema = z
   .object({
     registrationType: z.enum(["personal", "company"]),
 
@@ -33,75 +125,127 @@ const schema = z
     companyRegistration: z.string().optional(),
     industry: z.string().optional(),
 
-    email: z.email(),
+    email: z
+      .string()
+      .min(1, "Email is required")
+      .email("Please enter a valid email address."),
 
-    phone: z.string().min(10),
+    phone: z
+      .string()
+      .min(10, "Phone number must be at least 10 digits."),
 
-    streetNumber: z.string().min(1),
-    streetName: z.string().min(1),
-    suburb: z.string().min(1),
-    city: z.string().min(1),
-    province: z.string().min(1),
-    postalCode: z.string().min(1),
-    country: z.string().min(1),
+    streetNumber: z
+      .string()
+      .min(1, "Street number is required."),
+
+    streetName: z
+      .string()
+      .min(1, "Street name is required."),
+
+    suburb: z
+      .string()
+      .min(1, "Suburb is required."),
+
+    city: z
+      .string()
+      .min(1, "City is required."),
+
+    province: z
+      .string()
+      .min(1, "Province is required."),
+
+    postalCode: z
+      .string()
+      .min(1, "Postal code is required."),
+
+    country: z
+      .string()
+      .min(1, "Country is required."),
   })
+
   .superRefine((data, ctx) => {
+    // ---------------- PERSONAL ----------------
     if (data.registrationType === "personal") {
-      if (!data.title)
+      if (!data.title?.trim()) {
         ctx.addIssue({
           path: ["title"],
           code: "custom",
-          message: "Title is required",
+          message: "Title is required.",
         });
+      }
 
-      if (!data.firstName)
+      if (!data.firstName?.trim()) {
         ctx.addIssue({
           path: ["firstName"],
           code: "custom",
-          message: "First name is required",
+          message: "First name is required.",
         });
+      }
 
-      if (!data.lastName)
+      if (!data.lastName?.trim()) {
         ctx.addIssue({
           path: ["lastName"],
           code: "custom",
-          message: "Last name is required",
+          message: "Last name is required.",
         });
+      }
 
-      if (data.nationality === "sa" && !data.saId)
-        ctx.addIssue({
-          path: ["saId"],
-          code: "custom",
-          message: "SA ID is required",
-        });
+      if (data.nationality === "sa") {
+        if (!data.saId?.trim()) {
+          ctx.addIssue({
+            path: ["saId"],
+            code: "custom",
+            message: "South African ID number is required.",
+          });
+        } else {
+          const error = validateSouthAfricanId(data.saId);
 
-      if (data.nationality === "non-sa" && !data.passport)
-        ctx.addIssue({
-          path: ["passport"],
-          code: "custom",
-          message: "Passport number is required",
-        });
-    } else {
-      if (!data.companyName)
+          if (error) {
+            ctx.addIssue({
+              path: ["saId"],
+              code: "custom",
+              message: error,
+            });
+          }
+        }
+      }
+
+      if (data.nationality === "non-sa") {
+        if (!data.passport?.trim()) {
+          ctx.addIssue({
+            path: ["passport"],
+            code: "custom",
+            message: "Passport number is required.",
+          });
+        }
+      }
+    }
+
+    // ---------------- COMPANY ----------------
+    else {
+      if (!data.companyName?.trim()) {
         ctx.addIssue({
           path: ["companyName"],
           code: "custom",
-          message: "Company name is required",
+          message: "Company name is required.",
         });
+      }
 
-      if (!data.companyRegistration)
+      if (!data.companyRegistration?.trim()) {
         ctx.addIssue({
           path: ["companyRegistration"],
           code: "custom",
-          message: "Company registration number is required",
+          message: "Company registration number is required.",
         });
+      }
 
-      if (!data.industry)
+      if (!data.industry?.trim()) {
         ctx.addIssue({
           path: ["industry"],
           code: "custom",
-          message: "Industry is required",
+          message: "Industry is required.",
         });
+      }
     }
   });
 
@@ -392,6 +536,7 @@ export default function YourDetailsForm() {
                 type="text"
                 label="SA ID Number"
                 {...register("saId")}
+                maxLength={13}
                 error={errors.saId?.message}
               />
             ) : watch("nationality") === "non-sa" ? (
