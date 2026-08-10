@@ -15,6 +15,7 @@ import createCustomer from "@/src/features/home/apis/createCustomer";
 import SelectCountry from "@/src/components/Country";
 import SelectIndustry from "@/src/components/Industry";
 import SelectState from "@/src/components/State";
+import SelectCity from "@/src/components/City";
 
 function validateSouthAfricanId(id: string): string | null {
   // Digits only
@@ -60,8 +61,7 @@ function validateSouthAfricanId(id: string): string | null {
 
   const hasBirthdayPassed =
     today.getMonth() > dob.getMonth() ||
-    (today.getMonth() === dob.getMonth() &&
-      today.getDate() >= dob.getDate());
+    (today.getMonth() === dob.getMonth() && today.getDate() >= dob.getDate());
 
   if (!hasBirthdayPassed) {
     age--;
@@ -130,37 +130,21 @@ export const schema = z
       .min(1, "Email is required")
       .email("Please enter a valid email address."),
 
-    phone: z
-      .string()
-      .min(10, "Phone number must be at least 10 digits."),
+    phone: z.string().min(10, "Phone number must be at least 10 digits."),
 
-    streetNumber: z
-      .string()
-      .min(1, "Street number is required."),
+    streetNumber: z.string().min(1, "Street number is required."),
 
-    streetName: z
-      .string()
-      .min(1, "Street name is required."),
+    streetName: z.string().min(1, "Street name is required."),
 
-    suburb: z
-      .string()
-      .min(1, "Suburb is required."),
+    suburb: z.string().min(1, "Suburb is required."),
 
-    city: z
-      .string()
-      .min(1, "City is required."),
+    city: z.string().min(1, "City is required."),
 
-    province: z
-      .string()
-      .min(1, "Province is required."),
+    province: z.string().min(1, "Province is required."),
 
-    postalCode: z
-      .string()
-      .min(1, "Postal code is required."),
+    postalCode: z.string().min(1, "Postal code is required."),
 
-    country: z
-      .string()
-      .min(1, "Country is required."),
+    country: z.string().min(1, "Country is required."),
   })
 
   .superRefine((data, ctx) => {
@@ -593,12 +577,18 @@ export default function YourDetailsForm() {
           )}
         </div>
         <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="text"
-            label="City"
-            {...register("city")}
-            error={errors.city?.message}
+          <label className="block text-sm font-medium mb-1">
+            City <span className="text-red-500">*</span>
+          </label>
+          <SelectCity
+            country={watch("country")}
+            state={watch("province")}
+            register={register("city")}
+            placeholder="Select City"
           />
+          {errors.city && (
+            <p className="text-red-500 text-sm mt-1">{errors.city.message}</p>
+          )}
         </div>
         <div className="col-span-12 lg:col-span-6">
           <Input
