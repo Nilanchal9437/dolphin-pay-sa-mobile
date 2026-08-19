@@ -3,6 +3,8 @@
 import { SelectHTMLAttributes, useEffect, useState } from "react";
 import { UseFormRegisterReturn } from "react-hook-form";
 import { importLibrary } from "@googlemaps/js-api-loader";
+import { BiSolidDownArrow } from "react-icons/bi";
+import cn from "classnames";
 
 interface Option {
   label: string;
@@ -37,10 +39,12 @@ export default function SelectCity({
   state,
   placeholder = "Select City",
   className = "",
+  onBlur,
   ...props
 }: SelectCityProps) {
   const [cities, setCities] = useState<Option[]>([]);
   const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,28 +166,39 @@ export default function SelectCity({
   }, [country, state]);
 
   return (
-    <select
-      {...register}
-      {...props}
-      disabled={props.disabled || loading || !country || !state}
-      className={`w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-teal-600 ${className}`}
-    >
-      <option value="">
-        {!country
-          ? "Select Country First"
-          : !state
-            ? "Select State First"
-            : loading
-              ? "Loading cities..."
-              : placeholder}
-      </option>
-
-      {cities.map((city) => (
-        <option key={city.value} value={city.value}>
-          {city.label}
+    <div className="relative w-full">
+      <select
+        {...register}
+        {...props}
+        disabled={props.disabled || loading || !country || !state}
+        className={`w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-teal-600 ${className} appearance-none`}
+      >
+        <option value="">
+          {!country
+            ? "Select Country First"
+            : !state
+              ? "Select State First"
+              : loading
+                ? "Loading cities..."
+                : placeholder}
         </option>
-      ))}
-    </select>
+
+        {cities.map((city) => (
+          <option key={city.value} value={city.value}>
+            {city.label}
+          </option>
+        ))}
+      </select>
+      <BiSolidDownArrow
+        className={cn(
+          "pointer-events-none absolute right-4 top-1/2 -translate-y-1/2",
+          {
+            "rotate-180": open,
+            "rotate-0": !open,
+          },
+        )}
+      />
+    </div>
   );
 }
 

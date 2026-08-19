@@ -1,5 +1,5 @@
 import Verification from "@/src/features/verification";
 
 export default function VerificationPage() {
-  return <Verification />;
+  return <Verification route="global" />;
 }

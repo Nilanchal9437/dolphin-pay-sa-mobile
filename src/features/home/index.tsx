@@ -12,10 +12,12 @@ import { useForm, UseFormRegister } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import cn from "classnames";
 import createCustomer from "@/src/features/home/apis/createCustomer";
+import createMvnxCustomer from "@/src/features/home/apis/createMvnxCustomer";
 import SelectCountry from "@/src/components/Country";
 import SelectIndustry from "@/src/components/Industry";
 import SelectState from "@/src/components/State";
 import SelectCity from "@/src/components/City";
+import { mvnxSearchContactResponse, CustomerResponse } from "@/src/types";
 
 function validateSouthAfricanId(id: string): string | null {
   // Digits only
@@ -301,13 +303,16 @@ function RegistrationCard({
   );
 }
 
-export default function YourDetailsForm() {
+export default function YourDetailsForm({ route }: { route: string }) {
   const [submitLoader, setSubmitLoader] = useState<boolean>(false);
   const search = useSearchParams();
   const simType = `${search.get("simType")}`;
   const imsi = search.get("imsi");
   const params = new URLSearchParams(search);
+  const [country, setCountry] = useState("");
+  const [states, setState] = useState("");
 
+  console.log(country, states);
   type FormValues = z.infer<typeof schema>;
 
   const {
@@ -356,7 +361,67 @@ export default function YourDetailsForm() {
         params.set("customerEmail", `${data.email}`);
         params.set("customerPhone", `${data.phone}`);
 
-        window.location.href = `/document?${params.toString()}`;
+        window.location.href = `/new-sim/document?${params.toString()}`;
+      }
+    } finally {
+      setSubmitLoader(false);
+    }
+  };
+
+  type ApiResponse =
+    | null
+    | CustomerResponse
+    | mvnxSearchContactResponse["data"];
+
+  const getAccountId = (data: ApiResponse): string | undefined => {
+    if (!data) {
+      return undefined;
+    }
+
+    if ("account" in data) {
+      return data.account?.[0]?.id;
+    }
+
+    if ("relatedParty" in data[0]) {
+      return data[0].relatedParty.find(
+        (party) =>
+          party.referredType === "account" && party.role === "ACCOWNER",
+      )?.id;
+    }
+
+    return undefined;
+  };
+
+  const generateMvnxCustomer = async (data: FormValues) => {
+    try {
+      setSubmitLoader(true);
+
+      const response = await createMvnxCustomer(data);
+
+      if (response.status) {
+        // Add all form values
+        Object.entries(data).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== "") {
+            params.set(key, String(value));
+          }
+        });
+
+        const customerId = getAccountId(response.data);
+
+        // Optionally add customer id from API
+        if (customerId) {
+          params.set("customerId", String(customerId));
+          params.set(
+            "customerName",
+            `${data.title} ${data.firstName} ${data.lastName}`,
+          );
+          params.set("registrationType", `${data.registrationType}`);
+          params.set("customerEmail", `${data.email}`);
+          params.set("customerPhone", `${data.phone}`);
+          params.set("countryName", `${country}`);
+          params.set("stateName", `${states}`);
+          window.location.href = `/activate-sim/bundle?${params.toString()}`;
+        }
       }
     } finally {
       setSubmitLoader(false);
@@ -364,7 +429,11 @@ export default function YourDetailsForm() {
   };
 
   const onSubmit = async (data: FormValues) => {
-    await generateCustomer(data);
+    if (route === "activate-sim") {
+      await generateMvnxCustomer(data);
+    } else {
+      await generateCustomer(data);
+    }
   };
 
   return (
@@ -383,33 +452,56 @@ export default function YourDetailsForm() {
       </p>
 
       {/* Name Fields */}
-      <div className="grid grid-cols-12 gap-4">
-        <div className="col-span-12 lg:col-span-6">
-          <RegistrationCard
-            value="personal"
-            selected={registrationType}
-            title="Personal"
-            description="Register as an individual"
-            register={register}
-          />
+
+      {route === "activate-sim" ? (
+        <div className="grid grid-cols-12 gap-4">
+          <div className="col-span-12">
+            <RegistrationCard
+              value="personal"
+              selected={registrationType}
+              title="Personal"
+              description="Register as an individual"
+              register={register}
+            />
+          </div>
+          <div className="col-span-12">
+            {errors.registrationType && (
+              <p className="mt-1 text-sm text-red-600">
+                {errors.registrationType.message}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="col-span-12 lg:col-span-6">
-          <RegistrationCard
-            value="company"
-            selected={registrationType}
-            title="Company"
-            description="Register as a business"
-            register={register}
-          />
+      ) : (
+        <div className="grid grid-cols-12 gap-4">
+          <div className="col-span-12 lg:col-span-6">
+            <RegistrationCard
+              value="personal"
+              selected={registrationType}
+              title="Personal"
+              description="Register as an individual"
+              register={register}
+            />
+          </div>
+          <div className="col-span-12 lg:col-span-6">
+            <RegistrationCard
+              value="company"
+              selected={registrationType}
+              title="Company"
+              description="Register as a business"
+              register={register}
+            />
+          </div>
+          <div className="col-span-12">
+            {errors.registrationType && (
+              <p className="mt-1 text-sm text-red-600">
+                {errors.registrationType.message}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="col-span-12">
-          {errors.registrationType && (
-            <p className="mt-1 text-sm text-red-600">
-              {errors.registrationType.message}
-            </p>
-          )}
-        </div>
-      </div>
+      )}
+
       {registrationType === "company" && (
         <div className="grid grid-cols-12 gap-4">
           <div className="col-span-12 lg:col-span-6">
@@ -555,7 +647,10 @@ export default function YourDetailsForm() {
           <label className="block text-sm font-medium mb-1">
             Country <span className="text-red-500">*</span>
           </label>
-          <SelectCountry {...register("country")} />
+          <SelectCountry
+            {...register("country")}
+            setFieldValue={(event) => setCountry(event)}
+          />
           {errors.country && (
             <p className="text-red-500 text-sm mt-1">
               {errors.country.message}
@@ -569,6 +664,7 @@ export default function YourDetailsForm() {
           <SelectState
             {...register("province")}
             countryId={parseInt(watch("country") || "")}
+            setFieldValue={(event) => setState(event)}
           />
           {errors.province && (
             <p className="text-red-500 text-sm mt-1">
@@ -581,8 +677,8 @@ export default function YourDetailsForm() {
             City <span className="text-red-500">*</span>
           </label>
           <SelectCity
-            country={watch("country")}
-            state={watch("province")}
+            country={country}
+            state={states}
             register={register("city")}
             placeholder="Select City"
           />

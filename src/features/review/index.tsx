@@ -65,6 +65,17 @@ export default function Review() {
   const params = new URLSearchParams(search);
   const simType = `${search.get("simType")}`;
 
+  const getSelectedBundle = () => {
+    try {
+      const savedBundle = sessionStorage.getItem("dolphin_selected_bundle");
+      if (!savedBundle) return null;
+      return JSON.parse(savedBundle);
+    } catch (error) {
+      console.error("Error reading selected bundle:", error);
+      return null;
+    }
+  };
+
   const getSimCards = async () => {
     try {
       setLoading(true);
@@ -116,6 +127,13 @@ export default function Review() {
   const [submitLoader, setSubmitLoader] = useState<boolean>(false);
 
   const submit = async () => {
+    const selectedBundle = getSelectedBundle();
+
+    if (!selectedBundle?.productId) {
+      setSubmitLoader(false);
+      return;
+    }
+
     setSubmitLoader(true);
 
     const orderLines: any[] = [];
@@ -195,7 +213,7 @@ export default function Review() {
         <InfoCard
           icon={<LuUser strokeWidth={2} size={20} />}
           title="Personal Details"
-          link="/details"
+          link="/new-sim/details"
         >
           <div className="flex justify-between py-2 border-b border-[#DCDCDC]">
             <span className="text-[#2C6176]">Full Name</span>
@@ -300,26 +318,6 @@ export default function Review() {
             </>
           )}
         </InfoCard>
-
-        {/* Bundle */}
-        {/* <InfoCard
-          icon={<AiOutlineThunderbolt strokeWidth={1} size={20} />}
-          title="Selected Bundle"
-          link="/bundle"
-        >
-          <div className="flex justify-between py-2 border-b border-[#DCDCDC]">
-            <span className="text-[#2C6176]">Bundle</span>
-            <span className="font-bold text-[14px] leading-[100%] tracking-normal text-right">
-              Starter Lite
-            </span>
-          </div>
-          <div className="flex justify-between py-2">
-            <span className="text-[#2C6176]">Includes</span>
-            <span className="font-bold text-[14px] leading-[100%] tracking-normal text-right">
-              1GB Data · 30 min Voice · 30 days
-            </span>
-          </div>
-        </InfoCard> */}
       </div>
 
       {/* Total */}
@@ -345,7 +343,7 @@ export default function Review() {
 
       {/* Buttons */}
       <div className="flex flex-col lg:flex-row gap-4 mt-6">
-        <Link href={`/document?${params.toString()}`}>
+        <Link href={`/new-sim/document?${params.toString()}`}>
           <Button variant="outline">Back</Button>
         </Link>
         <Button variant="filld" onClick={submit} disabled={submitLoader}>

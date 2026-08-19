@@ -11,9 +11,7 @@ export async function GET() {
     if (response) {
       const categoriesIds: any[] = response
         .map((category: Category) =>
-          category.children.map((item: Category) =>
-            item.children.map((cat) => cat.children.map((items) => items.id)),
-          ),
+          category.children.map((item: Category) => item.id),
         )
         .flat(Infinity);
 

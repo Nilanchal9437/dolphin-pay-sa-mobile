@@ -1,11 +1,5 @@
 import { useSearchParams, useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
-import { FaWifi, FaPhoneAlt } from "react-icons/fa";
-import { BsCalendar } from "react-icons/bs";
-import { MdBolt } from "react-icons/md";
-import { BsCurrencyDollar } from "react-icons/bs";
-import { CiGift, CiWifiOn } from "react-icons/ci";
-import { GoHome } from "react-icons/go";
+import { useState, useEffect } from "react"; 
 import { FaCheck } from "react-icons/fa";
 import cn from "classnames";
 import {

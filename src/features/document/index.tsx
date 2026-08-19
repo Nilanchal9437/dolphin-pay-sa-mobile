@@ -230,7 +230,7 @@ export default function VerificationUpload() {
             );
 
             if (kycTask.status) {
-              window.location.href = `/review?${params.toString()}`;
+              window.location.href = `/new-sim/review?${params.toString()}`;
             } else {
               toast.error(
                 "Your kyc task is not updated please try again later!",
@@ -400,7 +400,7 @@ export default function VerificationUpload() {
 
       {/* Button */}
       <div className="flex flex-col-reverse lg:flex-row gap-4 mt-6">
-        <Link href="/details">
+        <Link href="/new-sim/details">
           <Button variant="outline">Back</Button>
         </Link>
         <Button
