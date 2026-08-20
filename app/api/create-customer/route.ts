@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
                 await OddoAxios.post(`/json/2/res.partner/write`, {
                   ids: [response[0].id],
                   vals: {
-                    street: `${streetName} ${streetNumber}`,
+                    street: `${streetNumber} ${streetName}`,
                     street2: `${suburb}`,
                     zip: postalCode,
                     city: city,
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
                 await OddoAxios.post(`/json/2/res.partner/write`, {
                   ids: [response[0].id],
                   vals: {
-                    street: `${streetName} ${streetNumber}`,
+                    street: `${streetNumber} ${streetName}`,
                     street2: `${suburb}`,
                     zip: postalCode,
                     state_id: parseInt(province),
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest) {
         let response = await OddoAxios.post(`/json/2/res.partner/create`, {
           vals_list: [
             {
-              street: `${streetName} ${streetNumber}`,
+              street: `${streetNumber} ${streetName}`,
               street2: `${suburb}`,
               zip: postalCode,
               state_id: parseInt(province),
@@ -217,7 +217,7 @@ export async function POST(req: NextRequest) {
                 await OddoAxios.post(`/json/2/res.partner/write`, {
                   ids: [response[0].id],
                   vals: {
-                    street: `${streetName} ${streetNumber}`,
+                    street: `${streetNumber} ${streetName}`,
                     street2: `${suburb}`,
                     zip: postalCode,
                     state_id: parseInt(province),
@@ -261,7 +261,7 @@ export async function POST(req: NextRequest) {
                 await OddoAxios.post(`/json/2/res.partner/write`, {
                   ids: [response[0].id],
                   vals: {
-                    street: `${streetName} ${streetNumber}`,
+                    street: `${streetNumber} ${streetName}`,
                     street2: `${suburb}`,
                     zip: postalCode,
                     state_id: parseInt(province),
@@ -324,7 +324,7 @@ export async function POST(req: NextRequest) {
         let response = await OddoAxios.post(`/json/2/res.partner/create`, {
           vals_list: [
             {
-              street: `${streetName} ${streetNumber}`,
+              street: `${streetNumber} ${streetName}`,
               street2: `${suburb}`,
               zip: postalCode,
               state_id: parseInt(province),

@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FaUser, FaBars } from "react-icons/fa";
 import { FiInfo } from "react-icons/fi";
 import Link from "next/link";
 import Input from "@/src/components/Input";
 import Button from "@/src/components/Button";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, redirect } from "next/navigation";
 import * as z from "zod";
 import { useForm, UseFormRegister } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,6 +18,9 @@ import SelectIndustry from "@/src/components/Industry";
 import SelectState from "@/src/components/State";
 import SelectCity from "@/src/components/City";
 import { mvnxSearchContactResponse, CustomerResponse } from "@/src/types";
+import getCustomerDetails from "@/src/features/home/apis/getCustomerDetails";
+import updateCustomer from "@/src/features/home/apis/updateCustomer";
+import ActivationFormSkeleton from "@/src/features/home/skeleton";
 
 function validateSouthAfricanId(id: string): string | null {
   // Digits only
@@ -110,6 +113,9 @@ function validateSouthAfricanId(id: string): string | null {
   return null;
 }
 
+function isSouthAfricanId(id: string): boolean {
+  return validateSouthAfricanId(id) === null;
+}
 export const schema = z
   .object({
     registrationType: z.enum(["personal", "company"]),
@@ -148,7 +154,6 @@ export const schema = z
 
     country: z.string().min(1, "Country is required."),
   })
-
   .superRefine((data, ctx) => {
     // ---------------- PERSONAL ----------------
     if (data.registrationType === "personal") {
@@ -303,16 +308,41 @@ function RegistrationCard({
   );
 }
 
+const titles = ["Mr", "Mrs", "Ms", "Dr"];
+
+const splitName = (fullName: string) => {
+  const parts = fullName.trim().split(/\s+/);
+
+  let title = "";
+
+  const matchedTitle = titles.find(
+    (item) => item.toLowerCase() === parts[0]?.toLowerCase(),
+  );
+
+  if (matchedTitle) {
+    title = matchedTitle;
+    parts.shift();
+  }
+
+  const firstName = parts.shift() || "";
+  const lastName = parts.join(" ");
+
+  return {
+    title,
+    firstName,
+    lastName,
+  };
+};
+
 export default function YourDetailsForm({ route }: { route: string }) {
   const [submitLoader, setSubmitLoader] = useState<boolean>(false);
   const search = useSearchParams();
   const simType = `${search.get("simType")}`;
-  const imsi = search.get("imsi");
   const params = new URLSearchParams(search);
   const [country, setCountry] = useState("");
   const [states, setState] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  console.log(country, states);
   type FormValues = z.infer<typeof schema>;
 
   const {
@@ -321,6 +351,7 @@ export default function YourDetailsForm({ route }: { route: string }) {
     watch,
     formState: { errors },
     setValue,
+    setValues,
   } = useForm<FormValues>({
     resolver: zodResolver(schema), // optional if using zod
     defaultValues: {
@@ -393,6 +424,8 @@ export default function YourDetailsForm({ route }: { route: string }) {
   };
 
   const generateMvnxCustomer = async (data: FormValues) => {
+    await updateCustomer(data);
+
     try {
       setSubmitLoader(true);
 
@@ -428,6 +461,77 @@ export default function YourDetailsForm({ route }: { route: string }) {
     }
   };
 
+  const getCustomer = async (email: string) => {
+    try {
+      setLoading(true);
+
+      const response = await getCustomerDetails(email);
+
+      if (response.status) {
+        const account = response.data[0];
+
+        const result = splitName(account?.name);
+
+        const [streetPart] = account.contact_address_complete.split(",");
+
+        const match = streetPart.trim().match(/^(\S+)\s+(.+)$/);
+
+        const streetNumber = match?.[1] || "";
+        const streetName = match?.[2] || "";
+
+        setCountry(account?.country_id[1] ? `${account?.country_id[1]}` : "");
+        setState(account?.state_id[1] ? `${account?.state_id[1]}` : "");
+
+        setValues({
+          email: account?.email,
+          title: result.title ?? undefined,
+          firstName: result.firstName,
+          lastName: result.lastName ?? undefined,
+          country: account?.country_id[0]
+            ? `${account?.country_id[0]}`
+            : undefined,
+          streetName: streetName ?? undefined,
+          streetNumber: streetNumber ?? undefined,
+          postalCode: account?.zip ?? undefined,
+          city: account?.city ?? undefined,
+          phone: account?.phone ?? undefined,
+          suburb: account?.street2 ?? undefined,
+          nationality:
+            account.national_id_number === false
+              ? "sa"
+              : isSouthAfricanId(account.national_id_number)
+                ? "sa"
+                : "non-sa",
+          saId:
+            account.national_id_number === false
+              ? undefined
+              : isSouthAfricanId(account.national_id_number)
+                ? account.national_id_number
+                : undefined,
+          passport:
+            account.national_id_number === false
+              ? undefined
+              : isSouthAfricanId(account.national_id_number)
+                ? undefined
+                : account.national_id_number,
+          province: account?.state_id[0]
+            ? `${account?.state_id[0]}`
+            : undefined,
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (search.get("email") && route === "activate-sim") {
+      getCustomer(`${search.get("email")}`);
+    } else if (route === "activate-sim" && !search.get("email")) {
+      redirect("/");
+    }
+  }, []);
+
   const onSubmit = async (data: FormValues) => {
     if (route === "activate-sim") {
       await generateMvnxCustomer(data);
@@ -441,309 +545,321 @@ export default function YourDetailsForm({ route }: { route: string }) {
       onSubmit={handleSubmit(onSubmit)}
       className="px-6 pb-6 md:pb-10 md:px-10"
     >
-      {/* Heading */}
-      <h2 className="font-bold text-[24px] md:text-[34px] leading-[120%] tracking-normal">
-        {simType === "new" ? "Getting Started" : "Activate Your SIM"}
-      </h2>
-      <p className="font-normal text-[12px] md:text-[14px] leading-[100%] tracking-normal text-[#2C6176] mb-6 mt-2">
-        {simType === "new"
-          ? "Tell us a bit about yourself to begin your sign-up."
-          : "Tell us about yourself to activate your SIM."}
-      </p>
-
-      {/* Name Fields */}
-
-      {route === "activate-sim" ? (
-        <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-12">
-            <RegistrationCard
-              value="personal"
-              selected={registrationType}
-              title="Personal"
-              description="Register as an individual"
-              register={register}
-            />
-          </div>
-          <div className="col-span-12">
-            {errors.registrationType && (
-              <p className="mt-1 text-sm text-red-600">
-                {errors.registrationType.message}
-              </p>
-            )}
-          </div>
-        </div>
+      {route === "activate-sim" && loading ? (
+        <ActivationFormSkeleton />
       ) : (
-        <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-12 lg:col-span-6">
-            <RegistrationCard
-              value="personal"
-              selected={registrationType}
-              title="Personal"
-              description="Register as an individual"
-              register={register}
-            />
-          </div>
-          <div className="col-span-12 lg:col-span-6">
-            <RegistrationCard
-              value="company"
-              selected={registrationType}
-              title="Company"
-              description="Register as a business"
-              register={register}
-            />
-          </div>
-          <div className="col-span-12">
-            {errors.registrationType && (
-              <p className="mt-1 text-sm text-red-600">
-                {errors.registrationType.message}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {registrationType === "company" && (
-        <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-12 lg:col-span-6">
-            <Input
-              label="Company Name"
-              {...register("companyName")}
-              error={errors.companyName?.message}
-            />
-          </div>
-          <div className="col-span-12 lg:col-span-3">
-            <Input
-              label="Company Registration Number"
-              {...register("companyRegistration")}
-              error={errors.companyRegistration?.message}
-            />
-          </div>
-          <div className="col-span-12 lg:col-span-3">
-            <label className="block text-sm font-medium mb-1">
-              Industry Type <span className="text-red-500">*</span>
-            </label>
-            <SelectIndustry {...register("industry")} className="mb-4" />
-            {errors.industry && (
-              <p className="text-red-500 text-sm mt-1">
-                {errors.industry.message}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-      {registrationType === "personal" && (
-        <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-2 lg:col-span-1">
-            <label className="block text-sm font-medium mb-1">
-              Title <span className="text-red-500">*</span>
-            </label>
-            <select
-              {...register("title")}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 appearance-none focus:outline-none focus:ring-2 focus:ring-teal-600"
-            >
-              <option value="">Select &nbsp;</option>
-              <option value="Mr">Mr</option>
-              <option value="Mrs">Mrs</option>
-              <option value="Ms">Ms</option>
-              <option value="Dr">Dr</option>
-            </select>
-            {errors.title && (
-              <p className="mt-1 text-sm text-red-600">
-                {errors.title.message}
-              </p>
-            )}
-          </div>
-          <div className="col-span-10 lg:col-span-5">
-            <Input
-              type="text"
-              label="First Name"
-              {...register("firstName")}
-              error={errors.firstName?.message}
-            />
-          </div>
-          <div className="col-span-12 lg:col-span-6">
-            <Input
-              type="text"
-              label="Last Name"
-              {...register("lastName")}
-              error={errors.lastName?.message}
-            />
-          </div>
-          <div className="col-span-12">
-            <label className="text-[14px] leading-[150%] tracking-normal">
-              ID Type *
-            </label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
-              {/* SA Citizen */}
-              <button
-                onClick={() => setValue("nationality", "sa")}
-                className={`flex items-center justify-center gap-2 p-3 rounded-lg border ${
-                  watch("nationality") === "sa"
-                    ? "bg-[#2C6176] text-white border-[#2C6176]"
-                    : "bg-white text-gray-600"
-                }`}
-              >
-                <FaUser />
-                South African Citizen
-              </button>
-
-              {/* Non SA */}
-              <button
-                onClick={() => setValue("nationality", "non-sa")}
-                className={`flex items-center justify-center gap-2 p-3 rounded-lg border ${
-                  watch("nationality") === "non-sa"
-                    ? "bg-[#2C6176] text-white border-[#2C6176]"
-                    : "bg-white text-gray-600"
-                }`}
-              >
-                <FaBars />
-                Non-South African
-              </button>
+        <>
+          {/* Heading */}
+          <h2 className="font-bold text-[24px] md:text-[34px] leading-[120%] tracking-normal">
+            {simType === "new" ? "Getting Started" : "Activate Your SIM"}
+          </h2>
+          <p className="font-normal text-[12px] md:text-[14px] leading-[100%] tracking-normal text-[#2C6176] mb-6 mt-2">
+            {simType === "new"
+              ? "Tell us a bit about yourself to begin your sign-up."
+              : "Tell us about yourself to activate your SIM."}
+          </p>
+          {/* Name Fields */}
+          {route === "activate-sim" ? (
+            <div className="grid grid-cols-12 gap-4">
+              <div className="col-span-12">
+                <RegistrationCard
+                  value="personal"
+                  selected={registrationType}
+                  title="Personal"
+                  description="Register as an individual"
+                  register={register}
+                />
+              </div>
+              <div className="col-span-12">
+                {errors.registrationType && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {errors.registrationType.message}
+                  </p>
+                )}
+              </div>
             </div>
-            {errors.nationality && (
-              <p className="mt-1 text-sm text-red-600">
-                {errors.nationality.message}
-              </p>
-            )}
-          </div>
-          <div className="col-span-12 mb-4">
-            {watch("nationality") === "sa" ? (
+          ) : (
+            <div className="grid grid-cols-12 gap-4">
+              <div className="col-span-12 lg:col-span-6">
+                <RegistrationCard
+                  value="personal"
+                  selected={registrationType}
+                  title="Personal"
+                  description="Register as an individual"
+                  register={register}
+                />
+              </div>
+              <div className="col-span-12 lg:col-span-6">
+                <RegistrationCard
+                  value="company"
+                  selected={registrationType}
+                  title="Company"
+                  description="Register as a business"
+                  register={register}
+                />
+              </div>
+              <div className="col-span-12">
+                {errors.registrationType && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {errors.registrationType.message}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          {registrationType === "company" && (
+            <div className="grid grid-cols-12 gap-4">
+              <div className="col-span-12 lg:col-span-6">
+                <Input
+                  label="Company Name"
+                  {...register("companyName")}
+                  error={errors.companyName?.message}
+                />
+              </div>
+              <div className="col-span-12 lg:col-span-3">
+                <Input
+                  label="Company Registration Number"
+                  {...register("companyRegistration")}
+                  error={errors.companyRegistration?.message}
+                />
+              </div>
+              <div className="col-span-12 lg:col-span-3">
+                <label className="block text-sm font-medium mb-1">
+                  Industry Type <span className="text-red-500">*</span>
+                </label>
+                <SelectIndustry {...register("industry")} className="mb-4" />
+                {errors.industry && (
+                  <p className="text-red-500 text-sm mt-1">
+                    {errors.industry.message}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+          {registrationType === "personal" && (
+            <div className="grid grid-cols-12 gap-4">
+              <div className="col-span-2 lg:col-span-1">
+                <label className="block text-sm font-medium mb-1">
+                  Title <span className="text-red-500">*</span>
+                </label>
+                <select
+                  {...register("title")}
+                  className="w-full border border-gray-300 rounded-lg px-4 py-3 appearance-none focus:outline-none focus:ring-2 focus:ring-teal-600"
+                >
+                  <option value="">Select &nbsp;</option>
+                  <option value="Mr">Mr</option>
+                  <option value="Mrs">Mrs</option>
+                  <option value="Ms">Ms</option>
+                  <option value="Dr">Dr</option>
+                </select>
+                {errors.title && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {errors.title.message}
+                  </p>
+                )}
+              </div>
+              <div className="col-span-10 lg:col-span-5">
+                <Input
+                  type="text"
+                  label="First Name"
+                  {...register("firstName")}
+                  error={errors.firstName?.message}
+                />
+              </div>
+              <div className="col-span-12 lg:col-span-6">
+                <Input
+                  type="text"
+                  label="Last Name"
+                  {...register("lastName")}
+                  error={errors.lastName?.message}
+                />
+              </div>
+              <div className="col-span-12">
+                <label className="text-[14px] leading-[150%] tracking-normal">
+                  ID Type *
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
+                  {/* SA Citizen */}
+                  <button
+                    onClick={() => setValue("nationality", "sa")}
+                    className={`flex items-center justify-center gap-2 p-3 rounded-lg border ${
+                      watch("nationality") === "sa"
+                        ? "bg-[#2C6176] text-white border-[#2C6176]"
+                        : "bg-white text-gray-600"
+                    }`}
+                  >
+                    <FaUser />
+                    South African Citizen
+                  </button>
+
+                  {/* Non SA */}
+                  <button
+                    onClick={() => setValue("nationality", "non-sa")}
+                    className={`flex items-center justify-center gap-2 p-3 rounded-lg border ${
+                      watch("nationality") === "non-sa"
+                        ? "bg-[#2C6176] text-white border-[#2C6176]"
+                        : "bg-white text-gray-600"
+                    }`}
+                  >
+                    <FaBars />
+                    Non-South African
+                  </button>
+                </div>
+                {errors.nationality && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {errors.nationality.message}
+                  </p>
+                )}
+              </div>
+              <div className="col-span-12 mb-4">
+                {watch("nationality") === "sa" ? (
+                  <Input
+                    type="text"
+                    label="SA ID Number"
+                    {...register("saId")}
+                    maxLength={13}
+                    error={errors.saId?.message}
+                  />
+                ) : watch("nationality") === "non-sa" ? (
+                  <Input
+                    type="text"
+                    label="Passport Number"
+                    {...register("passport")}
+                    error={errors.passport?.message}
+                  />
+                ) : null}
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-12 gap-4 pb-2">
+            <div className="col-span-12 lg:col-span-6">
+              <Input
+                type="email"
+                label="Email Address"
+                {...register("email")}
+                error={errors.email?.message}
+              />
+            </div>
+            <div className="col-span-12 lg:col-span-6">
+              <Input
+                type="tel"
+                label="Phone Number"
+                {...register("phone")}
+                error={errors.phone?.message}
+              />
+            </div>
+            <div className="col-span-12 lg:col-span-6">
+              <label className="block text-sm font-medium mb-1">
+                Country <span className="text-red-500">*</span>
+              </label>
+              <SelectCountry
+                {...register("country")}
+                value={watch("country")}
+                setFieldValue={(event) => setCountry(event)}
+              />
+              {errors.country && (
+                <p className="text-red-500 text-sm mt-1">
+                  {errors.country.message}
+                </p>
+              )}
+            </div>
+            <div className="col-span-12 lg:col-span-6">
+              <label className="block text-sm font-medium mb-1">
+                State / Province <span className="text-red-500">*</span>
+              </label>
+              <SelectState
+                {...register("province")}
+                value={watch("province")}
+                countryId={parseInt(watch("country") || "")}
+                setFieldValue={(event) => setState(event)}
+              />
+              {errors.province && (
+                <p className="text-red-500 text-sm mt-1">
+                  {errors.province.message}
+                </p>
+              )}
+            </div>
+            <div className="col-span-12 lg:col-span-6">
+              <label className="block text-sm font-medium mb-1">
+                City <span className="text-red-500">*</span>
+              </label>
+              <SelectCity
+                country={country}
+                state={states}
+                register={register("city")}
+                value={watch("city")}
+                placeholder="Select City"
+              />
+              {errors.city && (
+                <p className="text-red-500 text-sm mt-1">
+                  {errors.city.message}
+                </p>
+              )}
+            </div>
+            <div className="col-span-12 lg:col-span-6">
               <Input
                 type="text"
-                label="SA ID Number"
-                {...register("saId")}
-                maxLength={13}
-                error={errors.saId?.message}
+                label="Street Number"
+                {...register("streetNumber")}
+                error={errors.streetNumber?.message}
               />
-            ) : watch("nationality") === "non-sa" ? (
+            </div>
+            <div className="col-span-12 lg:col-span-6">
               <Input
                 type="text"
-                label="Passport Number"
-                {...register("passport")}
-                error={errors.passport?.message}
+                label="Street Name"
+                {...register("streetName")}
+                error={errors.streetName?.message}
               />
-            ) : null}
-          </div>
-        </div>
-      )}
-      <div className="grid grid-cols-12 gap-4 pb-2">
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="email"
-            label="Email Address"
-            {...register("email")}
-            error={errors.email?.message}
-          />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="tel"
-            label="Phone Number"
-            {...register("phone")}
-            error={errors.phone?.message}
-          />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <label className="block text-sm font-medium mb-1">
-            Country <span className="text-red-500">*</span>
-          </label>
-          <SelectCountry
-            {...register("country")}
-            setFieldValue={(event) => setCountry(event)}
-          />
-          {errors.country && (
-            <p className="text-red-500 text-sm mt-1">
-              {errors.country.message}
-            </p>
-          )}
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <label className="block text-sm font-medium mb-1">
-            State / Province <span className="text-red-500">*</span>
-          </label>
-          <SelectState
-            {...register("province")}
-            countryId={parseInt(watch("country") || "")}
-            setFieldValue={(event) => setState(event)}
-          />
-          {errors.province && (
-            <p className="text-red-500 text-sm mt-1">
-              {errors.province.message}
-            </p>
-          )}
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <label className="block text-sm font-medium mb-1">
-            City <span className="text-red-500">*</span>
-          </label>
-          <SelectCity
-            country={country}
-            state={states}
-            register={register("city")}
-            placeholder="Select City"
-          />
-          {errors.city && (
-            <p className="text-red-500 text-sm mt-1">{errors.city.message}</p>
-          )}
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="text"
-            label="Street Number"
-            {...register("streetNumber")}
-            error={errors.streetNumber?.message}
-          />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="text"
-            label="Street Name"
-            {...register("streetName")}
-            error={errors.streetName?.message}
-          />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="text"
-            label="Suburb"
-            {...register("suburb")}
-            error={errors.suburb?.message}
-          />
-        </div>
-        <div className="col-span-12 lg:col-span-6">
-          <Input
-            type="text"
-            label="Postal Code"
-            {...register("postalCode")}
-            error={errors.postalCode?.message}
-          />
-        </div>
-      </div>
-
-      {/* Info Box */}
-      <div className="mt-4 p-4 rounded-lg border border-yellow-300 bg-yellow-50 text-sm text-gray-700 flex items-start gap-2">
-        <FiInfo className="text-yellow-600 mt-1 hidden sm:block" size={16} />
-        <FiInfo className="text-yellow-600 mt-1 sm:hidden block" size={30} />
-        <p>
-          Identity verification is required under South African RICA regulations
-          for SIM registration.
-        </p>
-      </div>
-
-      {/* Button */}
-      <div className="flex flex-col-reverse lg:flex-row gap-4 mt-6">
-        <Link href="/">
-          <Button variant="outline">Back</Button>
-        </Link>
-        <Button type="submit" variant="filld" disabled={submitLoader}>
-          Continue →&nbsp;&nbsp;
-          {submitLoader ? (
-            <div className="flex items-center justify-center w-fit h-fit rounded-full">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#C7DFE6] border-t-[#2F5D6C]"></div>
             </div>
-          ) : null}
-        </Button>
-      </div>
+            <div className="col-span-12 lg:col-span-6">
+              <Input
+                type="text"
+                label="Suburb"
+                {...register("suburb")}
+                error={errors.suburb?.message}
+              />
+            </div>
+            <div className="col-span-12 lg:col-span-6">
+              <Input
+                type="text"
+                label="Postal Code"
+                {...register("postalCode")}
+                error={errors.postalCode?.message}
+              />
+            </div>
+          </div>
+          {/* Info Box */}
+          <div className="mt-4 p-4 rounded-lg border border-yellow-300 bg-yellow-50 text-sm text-gray-700 flex items-start gap-2">
+            <FiInfo
+              className="text-yellow-600 mt-1 hidden sm:block"
+              size={16}
+            />
+            <FiInfo
+              className="text-yellow-600 mt-1 sm:hidden block"
+              size={30}
+            />
+            <p>
+              Identity verification is required under South African RICA
+              regulations for SIM registration.
+            </p>
+          </div>
+          {/* Button */}
+          <div className="flex flex-col-reverse lg:flex-row gap-4 mt-6">
+            <Link href="/">
+              <Button variant="outline">Back</Button>
+            </Link>
+            <Button type="submit" variant="filld" disabled={submitLoader}>
+              Continue →&nbsp;&nbsp;
+              {submitLoader ? (
+                <div className="flex items-center justify-center w-fit h-fit rounded-full">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#C7DFE6] border-t-[#2F5D6C]"></div>
+                </div>
+              ) : null}
+            </Button>
+          </div>
+        </>
+      )}
     </form>
   );
 }
