@@ -289,7 +289,7 @@ export default function Review() {
                     ) : simcard ? (
                       <div>
                         <p className="text-sm text-gray-500 mt-2">
-                          Each SIM card – ${simcard?.list_price || pricePerSim}{" "}
+                          Each SIM card – R{simcard?.list_price || pricePerSim}{" "}
                           (once-off)
                         </p>
                         <p className="text-xs text-gray-400 mt-1">
