@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod"; 
+import { zodResolver } from "@hookform/resolvers/zod";
 import Input from "@/src/components/Input";
 import Button from "@/src/components/Button";
 import getCustomerDetails from "@/src/features/simInfo/apis/getCustomerDetails";
@@ -82,11 +82,6 @@ export default function SimInfo() {
   // ------------------------------------
 
   const handleContinue = async (data: SimInfoFormData) => {
-    if (simType === "new") {
-      router.push("/new-sim/details?simType=new");
-      return;
-    }
-
     setIsVerifying(true);
 
     const { data: customer, status } = await getCustomerDetails(
@@ -140,73 +135,84 @@ export default function SimInfo() {
         />
       </div>
 
-      <form onSubmit={handleSubmit(handleContinue)}>
-        {simType === "existing" && (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 md:gap-3">
-              {/* IMSI */}
-              <div className="mt-6">
-                <Input
-                  label="IMSI Number"
-                  placeholder="e.g. 655000000000000"
-                  {...register("imsi")}
-                />
+      {simType === "existing" ? (
+        <form onSubmit={handleSubmit(handleContinue)}>
+          {simType === "existing" && (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 md:gap-3">
+                {/* IMSI */}
+                <div className="mt-6">
+                  <Input
+                    label="IMSI Number"
+                    placeholder="e.g. 655000000000000"
+                    {...register("imsi")}
+                  />
 
-                {errors.imsi ? (
-                  <p className="mt-1 text-sm text-red-600">
-                    {errors.imsi.message}
-                  </p>
-                ) : (
-                  <p className="text-sm text-gray-400 mt-1">
-                    Enter the 16-digit IMSI printed on your SIM packaging.
-                  </p>
-                )}
+                  {errors.imsi ? (
+                    <p className="mt-1 text-sm text-red-600">
+                      {errors.imsi.message}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-gray-400 mt-1">
+                      Enter the 16-digit IMSI printed on your SIM packaging.
+                    </p>
+                  )}
+                </div>
+
+                {/* Email */}
+                <div className="mt-6">
+                  <Input
+                    label="Email Address"
+                    type="email"
+                    placeholder="Enter your email address"
+                    {...register("email")}
+                  />
+
+                  {errors.email && (
+                    <p className="mt-1 text-sm text-red-600">
+                      {errors.email.message}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              {/* Email */}
-              <div className="mt-6">
-                <Input
-                  label="Email Address"
-                  type="email"
-                  placeholder="Enter your email address"
-                  {...register("email")}
+              {/* Information */}
+              <div className="mt-6 flex items-start gap-3 bg-yellow-50 border border-yellow-300 rounded-lg p-4 text-sm">
+                <FiInfo
+                  className="text-yellow-600 mt-1 hidden sm:block"
+                  size={16}
                 />
 
-                {errors.email && (
-                  <p className="mt-1 text-sm text-red-600">
-                    {errors.email.message}
-                  </p>
-                )}
+                <FiInfo
+                  className="text-yellow-600 mt-1 sm:hidden block"
+                  size={30}
+                />
+
+                <p>
+                  The IMSI is a unique identifier for your SIM. It is printed on
+                  the card or its packaging.
+                </p>
               </div>
-            </div>
+            </>
+          )}
 
-            {/* Information */}
-            <div className="mt-6 flex items-start gap-3 bg-yellow-50 border border-yellow-300 rounded-lg p-4 text-sm">
-              <FiInfo
-                className="text-yellow-600 mt-1 hidden sm:block"
-                size={16}
-              />
-
-              <FiInfo
-                className="text-yellow-600 mt-1 sm:hidden block"
-                size={30}
-              />
-
-              <p>
-                The IMSI is a unique identifier for your SIM. It is printed on
-                the card or its packaging.
-              </p>
-            </div>
-          </>
-        )}
-
-        {/* Buttons */}
+          {/* Buttons */}
+          <div className="flex flex-col lg:flex-row gap-4 mt-6">
+            <Button type="submit" variant="filld" disabled={isVerifying}>
+              {isVerifying ? "Verifying..." : "Continue →"}
+            </Button>
+          </div>
+        </form>
+      ) : (
         <div className="flex flex-col lg:flex-row gap-4 mt-6">
-          <Button type="submit" variant="filld" disabled={isVerifying}>
+          <Button
+            variant="filld"
+            onClick={() => router.push("/new-sim/details?simType=new")}
+          >
             {isVerifying ? "Verifying..." : "Continue →"}
           </Button>
         </div>
-      </form>
+      )}
     </div>
   );
 }
