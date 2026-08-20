@@ -47,7 +47,14 @@ export default function RootLayout({
         <AppBar />
         <div className="pt-[95px] lg:pt-[130px] bg-gray-100" />
         {children}
-        <Toaster />
+        <Toaster
+          richColors
+          toastOptions={{
+            classNames: {
+              error: "bg-[#FF4D4F] text-white border-none",
+            },
+          }}
+        />
         <Footer />
       </body>
     </html>
