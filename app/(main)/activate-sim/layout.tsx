@@ -32,11 +32,11 @@ export default function MainLayout({
             currentStep={
               pathname === "/"
                 ? 0
-                : pathname === "/details"
+                : pathname === "/activate-sim/details"
                   ? 1
-                  : pathname === "/bundle"
+                  : pathname === "/activate-sim/bundle"
                     ? 2
-                    : pathname === "/completed"
+                    : pathname === "/activate-sim/completed"
                       ? 3
                       : 0
             }
