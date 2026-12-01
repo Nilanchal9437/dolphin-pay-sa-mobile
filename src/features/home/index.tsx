@@ -412,14 +412,14 @@ export default function YourDetailsForm({ route }: { route: string }) {
     if ("account" in data) {
       return data.account?.[0]?.id;
     }
-
-    if ("relatedParty" in data[0]) {
-      return data[0].relatedParty.find(
-        (party) =>
-          party.referredType === "account" && party.role === "ACCOWNER",
-      )?.id;
-    }
-
+   
+  if (Array.isArray(data) && data.length > 0) {
+    return data[0].relatedParty?.find(
+      (party) =>
+        party.referredType === "customer" &&
+        (party.role === "OWNER" || party.role === "ACCOWNER"),
+    )?.id;
+  }
     return undefined;
   };
 
