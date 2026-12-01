@@ -18,26 +18,12 @@ export async function POST(req: NextRequest) {
 
   const uuid = uuidv4();
 
-  console.log(
-    streetNumber,
-    streetName,
-    suburb,
-    city,
-    province,
-    postalCode,
-    country,
-    productId,
-    accountId,
-    iccid,
-    uuid,
-  );
-
   try {
     const subscribe = await mvnxAxios
       .post(`/subscribers/v1/dlphn/subscriber`, {
         transactionId: uuid,
         productId: productId, // Catalog ID
-        accountId: accountId, // customer id from mvnx 
+        accountId: accountId, // customer id from mvnx
         address: [
           {
             addressType: "INSTALLATION",
