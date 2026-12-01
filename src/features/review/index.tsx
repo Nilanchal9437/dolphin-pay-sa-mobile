@@ -9,8 +9,9 @@ import { LuUser } from "react-icons/lu";
 import { CiMobile2 } from "react-icons/ci";
 import { BsCurrencyDollar } from "react-icons/bs";
 import getSimCard from "@/src/features/review/apis/getSimCard";
-import generateSaleOrder from "@/src/features/review/apis/salesOrderGeneration";
+
 import { useSearchParams } from "next/navigation";
+import { v4 as uuidv4 } from "uuid";
 
 type CardProps = {
   icon: React.ReactNode;
@@ -65,17 +66,6 @@ export default function Review() {
   const params = new URLSearchParams(search);
   const simType = `${search.get("simType")}`;
 
-  const getSelectedBundle = () => {
-    try {
-      const savedBundle = sessionStorage.getItem("dolphin_selected_bundle");
-      if (!savedBundle) return null;
-      return JSON.parse(savedBundle);
-    } catch (error) {
-      console.error("Error reading selected bundle:", error);
-      return null;
-    }
-  };
-
   const getSimCards = async () => {
     try {
       setLoading(true);
@@ -125,68 +115,55 @@ export default function Review() {
   }, []);
 
   const [submitLoader, setSubmitLoader] = useState<boolean>(false);
+  const [error, setError] = useState("");
 
-  const submit = async () => {
-    const selectedBundle = getSelectedBundle();
+  const handlePayment = async () => {
+    try {
+      setSubmitLoader(true);
+      setError("");
 
-    if (!selectedBundle?.productId) {
-      setSubmitLoader(false);
-      return;
-    }
+      const uuid = uuidv4();
+      const params = Object.fromEntries(search.entries());
 
-    setSubmitLoader(true);
+      const response = await fetch("/api/payments/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          orderId: uuid,
+          amount:
+            quantity *
+            (simcardVariant?.variant_price
+              ? simcardVariant?.variant_price
+              : pricePerSim),
+          customerId: Number(`${search.get("customerId")}`),
+          failedReturnUrl: `${process.env.NEXT_PUBLIC_BASE_URL}/payment-failed`,
+          successReturnUrl: `${process.env.NEXT_PUBLIC_BASE_URL}/verification`,
+          ...params,
+          quantity: quantity,
+        }),
+      });
 
-    const orderLines: any[] = [];
+      const data = await response.json();
 
-    if (search.get("selectedproduct")) {
-      const product = JSON.parse(`${search.get("selectedproduct")}`);
-      const finalProduct = product ? product : [];
+      if (!response.ok) {
+        throw new Error(
+          data.message ||
+            data.error ||
+            data.rawResponse ||
+            `Pay@ API failed with status ${response.status}`,
+        );
+      }
 
-      finalProduct.map((item: any) =>
-        orderLines.push([
-          0,
-          0,
-          {
-            product_id: Number(`${item.variant_id}`),
-            product_uom_qty: quantity,
-            price_unit: Number(`${item.variant_price}`),
-            name: `${item.variant_name}`,
-          },
-        ]),
-      );
-    }
+      if (!data.paymentUrl) {
+        throw new Error("Payment URL not received");
+      }
 
-    const planId = search.get("planId")
-      ? Number(`${search.get("planId")}`)
-      : undefined;
-
-    let body = {};
-
-    if (planId) {
-      body = {
-        companyId: 2,
-        partnerId: Number(`${search.get("customerId")}`),
-        partnerInvoiceId: Number(`${search.get("customerId")}`),
-        partnerShippingId: Number(`${search.get("customerId")}`),
-        order_line: orderLines,
-        plan_id: 1,
-      };
-    } else {
-      body = {
-        companyId: 2,
-        partnerId: Number(`${search.get("customerId")}`),
-        partnerInvoiceId: Number(`${search.get("customerId")}`),
-        partnerShippingId: Number(`${search.get("customerId")}`),
-        order_line: orderLines,
-      };
-    }
-
-    const orderResponse = await generateSaleOrder(body as any);
-
-    if (orderResponse.status && orderResponse.data) {
-      params.set("salesOderId", `${orderResponse.data[0]}`);
-      params.set("orderType", `south-africa-new-simcard`);
-      window.location.href = `/verification?${params.toString()}`;
+      window.location.href = data.paymentUrl;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
       setSubmitLoader(false);
     }
   };
@@ -346,7 +323,7 @@ export default function Review() {
         <Link href={`/new-sim/document?${params.toString()}`}>
           <Button variant="outline">Back</Button>
         </Link>
-        <Button variant="filld" onClick={submit} disabled={submitLoader}>
+        <Button variant="filld" onClick={handlePayment} disabled={submitLoader}>
           Review & Pay &nbsp;
           {submitLoader ? (
             <div className="flex items-center justify-center w-fit h-fit rounded-full">
@@ -356,6 +333,7 @@ export default function Review() {
             "→"
           )}
         </Button>
+        {error && <div className="text-danger mt-3">{error}</div>}
       </div>
     </div>
   );
