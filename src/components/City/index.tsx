@@ -4,32 +4,16 @@ import { SelectHTMLAttributes, useEffect, useState } from "react";
 import { UseFormRegisterReturn } from "react-hook-form";
 import { importLibrary } from "@googlemaps/js-api-loader";
 import { BiSolidDownArrow } from "react-icons/bi";
-import cn from "classnames";
 
 interface Option {
   label: string;
-  value: string | number;
+  value: string;
 }
 
 interface SelectCityProps extends SelectHTMLAttributes<HTMLSelectElement> {
   register?: UseFormRegisterReturn;
-
-  /**
-   * Country name
-   *
-   * Example:
-   * Zimbabwe
-   */
   country: string;
-
-  /**
-   * State / Province name
-   *
-   * Example:
-   * Harare
-   */
   state: string;
-
   placeholder?: string;
 }
 
@@ -39,127 +23,84 @@ export default function SelectCity({
   state,
   placeholder = "Select City",
   className = "",
-  onBlur,
   ...props
 }: SelectCityProps) {
   const [cities, setCities] = useState<Option[]>([]);
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
-    const fetchCities = async () => {
-      /**
-       * No country/state selected.
-       */
+    async function fetchCities() {
       if (!country || !state) {
         setCities([]);
         setLoading(false);
         return;
       }
 
+      setLoading(true);
+      setCities([]);
+
       try {
-        setLoading(true);
+        const places = await importLibrary("places");
 
-        /**
-         * Load Google Places library.
-         *
-         * This is the current v2 API.
-         */
-        const placesLibrary = await importLibrary("places");
-
-        if (cancelled) {
-          return;
-        }
-
-        const service = new placesLibrary.AutocompleteService();
+        if (cancelled) return;
 
         const countryCode = getCountryCode(country);
 
-        /**
-         * Search Google for cities
-         * belonging to the selected state/country.
-         */
-        service.getPlacePredictions(
-          {
-            input: `${state}, ${country}`,
+        const request = {
+          input: `${state}, ${country}`,
+          includedPrimaryTypes: ["locality"],
+          ...(countryCode ? { includedRegionCodes: [countryCode] } : {}),
+        };
+        
+        const response =
+          await places.AutocompleteSuggestion.fetchAutocompleteSuggestions(
+            request,
+          );
 
-            /**
-             * Only city results.
-             */
-            types: ["(cities)"],
+        if (cancelled) return;
 
-            /**
-             * Restrict to selected country.
-             */
-            ...(countryCode && {
-              componentRestrictions: {
-                country: countryCode,
-              },
-            }),
-          },
-          (predictions: any, status: any) => {
-            if (cancelled) {
-              return;
-            }
+        const cityOptions: Option[] = [];
 
-            /**
-             * Google returns "OK" when predictions
-             * are available.
-             */
-            if (status !== "OK" || !predictions) {
-              setCities([]);
-              setLoading(false);
-              return;
-            }
+        for (const suggestion of response.suggestions) {
+          const prediction = suggestion.placePrediction;
 
-            /**
-             * Convert Google predictions
-             * into select options.
-             */
-            const cityOptions: Option[] = predictions
-              .map((prediction: any) => {
-                const city = prediction.description?.split(",")[0]?.trim();
+          if (!prediction) continue;
 
-                if (!city) {
-                  return null;
-                }
+          const city =
+            prediction.structuredFormat?.mainText?.text ??
+            prediction.text.text.split(",")[0]?.trim();
 
-                return {
-                  label: city,
-                  value: city,
-                };
-              })
-              .filter((item: any): item is Option => item !== null);
+          if (!city) continue;
 
-            /**
-             * Remove duplicate cities.
-             */
-            const uniqueCities = Array.from(
-              new Map(cityOptions.map((city) => [city.value, city])).values(),
-            );
+          cityOptions.push({
+            label: city,
+            value: city,
+          });
+        }
 
-            setCities(uniqueCities);
-            setLoading(false);
-          },
+        const uniqueCities = Array.from(
+          new Map(
+            cityOptions.map((item) => [item.value.toLowerCase(), item]),
+          ).values(),
         );
-      } catch (error) {
-        if (!cancelled) {
-          console.error("Google Places city search failed:", error);
 
+        setCities(uniqueCities);
+      } catch (error: unknown) {
+        if (!cancelled) {
+          console.error("Google Places error:", error);
           setCities([]);
+        }
+      } finally {
+        if (!cancelled) {
           setLoading(false);
         }
       }
-    };
+    }
 
-    fetchCities();
+    void fetchCities();
 
-    /**
-     * Prevent state updates if the component
-     * is unmounted or country/state changes.
-     */
     return () => {
       cancelled = true;
     };
@@ -189,23 +130,12 @@ export default function SelectCity({
           </option>
         ))}
       </select>
-      <BiSolidDownArrow
-        className={cn(
-          "pointer-events-none absolute right-4 top-1/2 -translate-y-1/2",
-          {
-            "rotate-180": open,
-            "rotate-0": !open,
-          },
-        )}
-      />
+
+      <BiSolidDownArrow className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2" />
     </div>
   );
 }
 
-/**
- * Convert country name to Google's
- * ISO 3166-1 alpha-2 country code.
- */
 function getCountryCode(country: string): string {
   const countryCodes: Record<string, string> = {
     Zimbabwe: "zw",
